@@ -62,7 +62,7 @@ final class SkinView extends FrameLayout {
             card = new LinearLayout(context);
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setGravity(Gravity.CENTER_VERTICAL);
-            int size = theme.px(64);
+            int size = theme.px(76);
             card.addView(emblem, new LinearLayout.LayoutParams(size, size));
             LinearLayout words = new LinearLayout(context);
             words.setOrientation(LinearLayout.VERTICAL);
@@ -170,7 +170,7 @@ final class SkinView extends FrameLayout {
         int backdrop = dark ? 0xFF0A111E : 0xFFF2F5F9;
         ground = backdrop;
         ink = dark ? 0xFFE9EEF5 : 0xFF17202E;
-        muted = dark ? 0xFF93A1B5 : 0xFF5A6678;
+        muted = dark ? 0xFF9AA8BC : 0xFF465164;
         steel = dark ? 0xFF6F8FB8 : 0xFF3F648F;
         String name = c.speaker;
         if (name.isEmpty()) accent = dark ? 0xFF9AA6B6 : 0xFF6E7A8C;                                   // nobody known: neutral
@@ -186,8 +186,8 @@ final class SkinView extends FrameLayout {
             card.setBackground(bubble);
             int pad = ksTheme.px(14);
             card.setPadding(pad, pad, ksTheme.px(20), pad);
-            ksTheme.styleText(said, 13 * scale, 400, "onSurfaceVariant");
-            ksTheme.styleText(answered, 17 * scale, 500, "onSurface");
+            ksTheme.styleText(said, 14 * scale, 400, "onSurfaceVariant");
+            ksTheme.styleText(answered, 18 * scale, 500, "onSurface");
         } else {
             float opacity = c.background != null ? c.background.floatValue() : DEFAULT_BACKGROUND;
             if (c.solidBackdrop) opacity = Math.max(opacity, DEFAULT_BACKGROUND);
@@ -225,8 +225,13 @@ final class SkinView extends FrameLayout {
         said.setText(command.isEmpty() ? "" : "“" + command + "”");
         said.setVisibility(command.isEmpty() ? GONE : VISIBLE);
         if (docked) {
-            answered.setText(answer.isEmpty() ? lastTool : answer);
-            answered.setVisibility(answer.isEmpty() && lastTool.isEmpty() ? GONE : VISIBLE);
+            // Before there are words, the card says what the assistant is doing, so it is never an empty box.
+            String state = c.state;
+            String doing = "listening".equals(state) ? "Listening\u2026" : "processing".equals(state) ? "One moment\u2026" : "";
+            boolean words = !answer.isEmpty() || !lastTool.isEmpty();
+            answered.setText(!answer.isEmpty() ? answer : !lastTool.isEmpty() ? lastTool : doing);
+            answered.setTextColor(words ? ink : muted);
+            answered.setVisibility(words || !doing.isEmpty() ? VISIBLE : GONE);
             return;
         }
         answered.setText(answer);
@@ -342,7 +347,7 @@ final class SkinView extends FrameLayout {
 
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             float r = Math.min(cx, cy) * 0.94f;
-            float thin = docked ? Math.max(1f, ksTheme.px(1)) : ksTheme.px(1.5f);
+            float thin = docked ? Math.max(1.5f, ksTheme.px(1.7f)) : ksTheme.px(1.5f);
             float outer = r * (0.885f + 0.065f * listen * lv);
             float dial = r * 0.70f;
             float inner = r * (0.43f + 0.008f * breath + 0.10f * speak * lv + 0.03f * listen * lv);
@@ -462,8 +467,11 @@ final class SkinView extends FrameLayout {
             // The centre: a small neural net. Nodes drift a little, links glow, and signals run along the links,
             // slowly at rest and quickly while thinking. Docked, there is only room for a single core.
             if (docked) {
+                // Small, so it is drawn boldly: a lit disc that brightens with the voice, and a solid core.
+                fill.setColor(alpha(accent, 0.14f + 0.30f * active * lv + 0.20f * think * breath));
+                canvas.drawCircle(cx, cy, inner, fill);
                 fill.setColor(accent);
-                canvas.drawCircle(cx, cy, core, fill);
+                canvas.drawCircle(cx, cy, core * 1.5f, fill);
             } else {
                 float reach = inner * 0.80f;
                 float calm = 1f - 0.45f * speak;

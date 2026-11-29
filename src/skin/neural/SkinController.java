@@ -157,6 +157,7 @@ final class SkinController {
         } else if ("ks.voice.state".equals(event)) {
             stateHeard = true;
             state = payload.get("state") instanceof String ? (String) payload.get("state") : "idle";
+            refreshView();      // the docked card names what the assistant is doing
             return;
         } else if ("ks.voice.level".equals(event)) {
             Object value = payload.get("level");
