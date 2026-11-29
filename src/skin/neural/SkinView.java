@@ -275,6 +275,9 @@ final class SkinView extends FrameLayout {
         private float lv, listen, think, speak, turn, sweep;
         /** The loudest recent level, so a quiet microphone or a quiet voice still fills the instrument. */
         private float peak = 0.15f;
+        /** The level over the last second or so, newest first. The wave and the particles are drawn from it. */
+        private final float[] heard = new float[72];
+        private float sinceSample;
         private long last;
         private String lastCaption = "";
         private boolean broken;
@@ -304,6 +307,14 @@ final class SkinView extends FrameLayout {
             postInvalidateOnAnimation();
         }
 
+        /** The level heard a while ago: 0 is now, 1 is the oldest kept. */
+        private float heardAt(float age) {
+            float at = Math.max(0, Math.min(1, age)) * (heard.length - 1);
+            int low = (int) at;
+            int high = Math.min(heard.length - 1, low + 1);
+            return heard[low] + (heard[high] - heard[low]) * (at - low);
+        }
+
         private void paint(Canvas canvas) {
             long now = SystemClock.uptimeMillis();
             float dt = last == 0 ? 0.016f : Math.min(0.1f, (now - last) / 1000f);
@@ -313,8 +324,15 @@ final class SkinView extends FrameLayout {
             // Follow the level closely, measured against the loudest it has recently been.
             float raw = c.reactive ? Math.max(0, Math.min(1, c.level)) : 0;
             peak = Math.max(0.06f, Math.max(raw, peak - dt * 0.10f * peak));
-            float loud = (float) Math.pow(Math.min(1, raw / peak), 0.75);
-            lv += (loud - lv) * Math.min(1, dt * (loud > lv ? 30 : 12));
+            float loud = raw < 0.015f ? 0 : (float) Math.pow(Math.min(1, raw / peak), 0.8);
+            lv += (loud - lv) * Math.min(1, dt * (loud > lv ? 40 : 18));
+            // Sixty samples a second, whatever the screen's frame rate, so the ripple always travels at one speed.
+            sinceSample += dt;
+            while (sinceSample >= 1f / 60f) {
+                sinceSample -= 1f / 60f;
+                System.arraycopy(heard, 0, heard, 1, heard.length - 1);
+                heard[0] = lv;
+            }
             listen += (("listening".equals(state) ? 1 : 0) - listen) * ease;
             think += (("processing".equals(state) ? 1 : 0) - think) * ease;
             speak += (("responding".equals(state) ? 1 : 0) - speak) * ease;
@@ -403,35 +421,36 @@ final class SkinView extends FrameLayout {
             stroke.setColor(alpha(accent, 0.55f + 0.45f * speak));
             canvas.drawCircle(cx, cy, inner, stroke);
 
-            // Either voice: a field of fine particles across the instrument, three layers drifting at their own pace.
+            // Either voice: a field of fine particles. Each one is lifted by what was heard a moment ago, the newest
+            // sound at the centre and older sound further out, so every syllable ripples outward. Silence is flat.
             if (active > 0.02f && !docked) {
-                float span = r * 0.98f, swing = r * 0.30f * (0.03f + lv);
+                float span = r * 0.98f, swing = r * 0.34f;
                 for (int layer = 0; layer < 3; layer++) {
-                    double drift = now / (70.0 + layer * 28) * (layer == 1 ? -1 : 1);
                     int tint = layer == 1 ? second : accent;
                     for (int i = 0; i <= 72; i++) {
                         float u = i / 72f;
                         float window = (float) Math.sin(Math.PI * u);
                         float jitter = ((i * 37 + layer * 17) % 11) / 11f;
+                        float was = heardAt(Math.abs(u - 0.5f) * 2f);
                         float x = cx - span + 2 * span * u;
-                        float y = cy + (float) (Math.sin(u * (9 + layer * 4) + drift) * 0.65 + Math.sin(u * (23 - layer * 3) - drift * 1.4) * 0.35)
-                                * swing * window * (0.6f + 0.8f * jitter);
-                        fill.setColor(alpha(tint, active * window * (0.10f + 0.20f * jitter + 0.65f * lv)));
+                        float y = cy + (float) Math.sin(u * (9 + layer * 4) + layer * 2.1) * swing * was * window * (0.5f + 0.9f * jitter);
+                        fill.setColor(alpha(tint, active * window * (0.10f + 0.15f * jitter + 0.75f * was)));
                         canvas.drawCircle(x, y, thin * (0.55f + 0.9f * jitter), fill);
                     }
                 }
             }
 
-            // Speaking: a fine waveform through the centre, tapering to nothing at the ring.
+            // Speaking: a fine waveform through the centre. Its shape stands still and its height is the answer's
+            // own loudness, newest at the centre, so it swells and falls with each word and tapers at the ring.
             if (speak > 0.02f && !docked) {
                 wave.rewind();
-                float half = inner * 0.86f, amp = inner * 0.50f * lv;
-                double phase = now / 90.0;
-                for (int i = 0; i <= 48; i++) {
-                    float u = i / 48f;
+                float half = inner * 0.86f, amp = inner * 0.62f;
+                for (int i = 0; i <= 64; i++) {
+                    float u = i / 64f;
                     float x = cx - half + 2 * half * u;
                     float window = (float) Math.sin(Math.PI * u);
-                    float y = cy + (float) (Math.sin(u * 15.5 + phase) * 0.7 + Math.sin(u * 31 - phase * 1.7) * 0.3) * amp * window;
+                    float was = heardAt(Math.abs(u - 0.5f) * 0.9f);
+                    float y = cy + (float) (Math.sin(u * 21.0) * 0.7 + Math.sin(u * 47.0 + 1.3) * 0.3) * amp * was * window;
                     if (i == 0) wave.moveTo(x, y);
                     else wave.lineTo(x, y);
                 }
