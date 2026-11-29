@@ -57,6 +57,8 @@ final class SkinController {
     /** Seasonal touches are showing: snowfall, a ring of lights and a star. */
     volatile boolean festive;
     private String season = "Auto";
+    /** Something said this turn was in the spirit of the season. */
+    volatile boolean merry;
 
     /** The showing view. Touched on the main thread only. */
     private SkinView view;
@@ -196,6 +198,19 @@ final class SkinController {
         note();
     }
 
+    private static boolean seasonal(String words) {
+        String said = words.toLowerCase(Locale.ROOT);
+        return said.contains("christmas") || said.contains("xmas") || said.contains("santa") || said.contains("merry")
+                || said.contains("jingle") || said.contains("reindeer") || said.contains("ho ho");
+    }
+
+    /** On Christmas Eve and Christmas Day it needs no asking. */
+    private static boolean theDay() {
+        Calendar today = Calendar.getInstance();
+        int day = today.get(Calendar.DAY_OF_MONTH);
+        return today.get(Calendar.MONTH) == Calendar.DECEMBER && (day == 24 || day == 25);
+    }
+
     /** A sensor that reads unknown, unavailable, none or guest means nobody was recognised. */
     private static String speakerName(Object value) {
         if (!(value instanceof String)) return "";
@@ -225,6 +240,7 @@ final class SkinController {
             }
         }
         tools = lines;
+        if (festive && !merry && (seasonal(command) || seasonal(answer))) merry = true;
         refreshView();
     }
 
@@ -242,7 +258,9 @@ final class SkinController {
         if (want == null) {
             host.hideOverlay(KEY);
             level = 0;
+            merry = false;
         } else if ("full".equals(want)) {
+            if (festive && theDay()) merry = true;
             OverlaySpec spec = OverlaySpec.fullScreen().onTop(true).touchable(false).closeOnBack(false);
             host.showOverlay(KEY, animated(spec, OverlaySpec.FADE, 300), new Factory(false));
         } else {
@@ -297,6 +315,7 @@ final class SkinController {
         state = "idle";
         level = 0;
         command = answer = speaker = "";
+        merry = false;
         tools = Collections.emptyList();
         theme = "auto";
         background = null;

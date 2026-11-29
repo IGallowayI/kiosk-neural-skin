@@ -303,6 +303,10 @@ final class SkinView extends FrameLayout {
         /** The node at the top of the net, which becomes the star at Christmas. */
         private static final int TOP = 7;
         private final Path star = new Path();
+        /** Where the same nodes go when the net gathers itself into a tree: star, two, three, two. */
+        private final float[] TREE_X = {0.00f, -0.24f, 0.24f, -0.70f, 0.70f, -0.47f, 0.47f, 0.00f};
+        private final float[] TREE_Y = {0.20f, -0.34f, -0.34f, 0.60f, 0.60f, 0.14f, 0.14f, -0.84f};
+        private float tree;
         private final float[] px = new float[8];
         private final float[] py = new float[8];
 
@@ -498,15 +502,25 @@ final class SkinView extends FrameLayout {
             } else {
                 float reach = inner * 0.80f;
                 float calm = 1f - 0.45f * speak;
+                float glide = (festive && c.merry ? 1f : 0f) - tree;
+                tree += glide * Math.min(1, dt * 2.2f);
+                if (tree > 0.02f) {
+                    // The trunk grows in under the tree.
+                    stroke.setStrokeWidth(thin * 3.2f);
+                    stroke.setColor(alpha(0xFF9A6B3F, tree * calm));
+                    canvas.drawLine(cx, cy + 0.62f * reach, cx, cy + (0.62f + 0.24f * tree) * reach, stroke);
+                    stroke.setStrokeWidth(thin * 0.9f);
+                }
                 for (int i = 0; i < NODE_X.length; i++) {
                     double t = now / 1700.0 + i * 1.7;
-                    px[i] = cx + (NODE_X[i] + 0.035f * (float) Math.sin(t)) * reach;
-                    py[i] = cy + (NODE_Y[i] + 0.035f * (float) Math.cos(t * 1.3)) * reach;
+                    float still = 1f - 0.8f * tree;         // a tree holds its shape
+                    px[i] = cx + (NODE_X[i] + (TREE_X[i] - NODE_X[i]) * tree + 0.035f * still * (float) Math.sin(t)) * reach;
+                    py[i] = cy + (NODE_Y[i] + (TREE_Y[i] - NODE_Y[i]) * tree + 0.035f * still * (float) Math.cos(t * 1.3)) * reach;
                 }
                 stroke.setStrokeWidth(thin * 0.9f);
                 for (int e = 0; e < LINKS.length; e += 2) {
                     int from = LINKS[e], to = LINKS[e + 1];
-                    stroke.setColor(alpha(festive ? GOLD : e % 4 == 0 ? accent : second, calm * (0.30f + 0.35f * think)));
+                    stroke.setColor(alpha(tree > 0.5f ? FESTIVE[1] : festive ? GOLD : e % 4 == 0 ? accent : second, calm * (0.30f + 0.35f * think + 0.35f * tree)));
                     canvas.drawLine(px[from], py[from], px[to], py[to], stroke);
                     // One signal per link, each on its own beat.
                     float beat = (float) ((now / (2600.0 - 1900.0 * think) + e * 0.137) % 1.0);
@@ -515,7 +529,7 @@ final class SkinView extends FrameLayout {
                 }
                 for (int i = 0; i < NODE_X.length; i++) {
                     float size = core * (i == 0 ? 0.40f : 0.22f) * (1f + 0.5f * speak * lv + 0.25f * listen * lv + 0.08f * breath);
-                    int tone = festive ? (i == 0 ? accent : FESTIVE[i % 3]) : i % 3 == 1 ? second : accent;
+                    int tone = festive ? (i == 0 ? (tree > 0.5f ? FESTIVE[0] : accent) : FESTIVE[i % 3]) : i % 3 == 1 ? second : accent;
                     fill.setColor(alpha(tone, 0.22f * calm));
                     canvas.drawCircle(px[i], py[i], size * 2.4f, fill);
                     if (festive && i == TOP) {
