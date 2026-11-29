@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "id": "neural-voice-skin",
+  "name": "Neural",
+  "version": "1.0.0",
+  "minAndroidSdk": 24,
+  "minAppVersion": "2026.10.30",
+  "entryClass": "skin.neural.NeuralPlugin",
+  "description": "A composed, slightly technical voice skin. On one side an instrument: a lit sphere holding a small neural net whose signals quicken while the assistant thinks, a ring that breathes with your voice and a waveform that carries the answer. On the other, the conversation: what was said, the answer as it arrives and what was done. It can show who is speaking, from a Home Assistant sensor you choose.",
+  "author": "IGallowayI",
+  "license": "Apache-2.0",
+  "capabilities": [
+    "overlay",
+    "host.read",
+    "voice.skin",
+    "voice.text"
+  ],
+  "icon": "icon.png",
+  "voiceSkinThumbnail": "voice-skin.png",
+  "settings": [
+    {
+      "key": "showSpeaker",
+      "type": "boolean",
+      "title": "Show who is speaking",
+      "default": true,
+      "group": "Who is speaking",
+      "description": "Shows the speaker's name under the instrument once the request has been heard."
+    },
+    {
+      "key": "speakerEntity",
+      "type": "entity",
+      "title": "Speaker sensor",
+      "default": "",
+      "group": "Who is speaking",
+      "description": "A Home Assistant sensor whose state is the recognised speaker's name, such as this kiosk's Speaker sensor. Leave empty to treat everyone as a guest."
+    },
+    {
+      "key": "guestLabel",
+      "type": "string",
+      "title": "Name for an unrecognised speaker",
+      "default": "Guest",
+      "group": "Who is speaking",
+      "description": "Shown when the sensor names nobody."
+    },
+    {
+      "key": "warmAccentFor",
+      "type": "string",
+      "title": "Warm accent for",
+      "default": "",
+      "group": "Who is speaking",
+      "description": "A speaker's name. The instrument turns a warm colour for this person, cool blue for anyone else it recognises and grey for a guest. Leave empty for cool blue only."
+    },
+    {
+      "key": "showTools",
+      "type": "boolean",
+      "title": "Show what was done",
+      "default": true,
+      "group": "Conversation",
+      "description": "Lists the actions the assistant took under its answer. Needs Show tool use to be on in Voice Satellite."
+    },
+    {
+      "key": "solidBackdrop",
+      "type": "boolean",
+      "title": "Solid backdrop",
+      "default": true,
+      "group": "Appearance",
+      "description": "Keeps the full screen backdrop nearly opaque so the screensaver or dashboard does not show through. Turn off to follow Voice Satellite's Background setting exactly."
+    }
+  ],
+  "commands": []
+}
