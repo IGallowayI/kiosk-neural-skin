@@ -35,6 +35,8 @@ final class SkinView extends FrameLayout {
     private final TextView answered;
     private final TextView did;
     private final View rule;
+    /** Snowfall behind everything in the full screen look. Null when docked. */
+    private final Snow snow;
     private final LinearLayout card;
     /** The conversation's panel in the full screen look. Null when docked. */
     private final LinearLayout content;
@@ -76,10 +78,13 @@ final class SkinView extends FrameLayout {
             wordsParams.leftMargin = theme.px(16);
             card.addView(words, wordsParams);
             content = null;
+            snow = null;
             int width = Math.min(theme.px(600), screenWidth - theme.px(48));
             addView(card, new FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT));
         } else {
             card = null;
+            snow = new Snow(context);
+            addView(snow, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             boolean portrait = screenHeight > screenWidth;
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(portrait ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
@@ -214,6 +219,7 @@ final class SkinView extends FrameLayout {
         said.setTextColor(muted);
         answered.setTextColor(ink);
         emblem.invalidate();
+        if (snow != null) snow.invalidate();
     }
 
     /** New words, a new speaker or a changed setting. */
@@ -263,6 +269,10 @@ final class SkinView extends FrameLayout {
         if (accent != before) who.setTextColor(accent);
     }
 
+    /** The Christmas colours: a red, a green and a gold that sit well on both grounds. */
+    private static final int[] FESTIVE = {0xFFE2574C, 0xFF4CAF7A, 0xFFE8B94A};
+    private static final int GOLD = 0xFFE8B94A;
+
     private static int alpha(int color, float a) {
         return Color.argb(Math.round(255 * Math.max(0, Math.min(1, a))), Color.red(color), Color.green(color), Color.blue(color));
     }
@@ -290,6 +300,9 @@ final class SkinView extends FrameLayout {
         private final float[] NODE_X = {0.00f, -0.62f, 0.58f, -0.30f, 0.34f, -0.78f, 0.80f, 0.02f};
         private final float[] NODE_Y = {0.04f, -0.42f, -0.50f, 0.62f, 0.58f, 0.28f, 0.16f, -0.82f};
         private final int[] LINKS = {0, 1, 0, 2, 0, 3, 0, 4, 1, 5, 2, 6, 1, 7, 2, 7, 3, 5, 4, 6, 3, 4};
+        /** The node at the top of the net, which becomes the star at Christmas. */
+        private static final int TOP = 7;
+        private final Path star = new Path();
         private final float[] px = new float[8];
         private final float[] py = new float[8];
 
@@ -322,6 +335,7 @@ final class SkinView extends FrameLayout {
 
         private void paint(Canvas canvas) {
             long now = SystemClock.uptimeMillis();
+            boolean festive = c.festive;
             float dt = last == 0 ? 0.016f : Math.min(0.1f, (now - last) / 1000f);
             last = now;
             String state = c.state;
@@ -406,6 +420,15 @@ final class SkinView extends FrameLayout {
                     boolean major = i % 4 == 0;
                     stroke.setColor(alpha(steel, major ? 0.75f : 0.32f));
                     canvas.drawLine(cx, cy - dial, cx, cy - dial + r * (major ? 0.075f : 0.04f), stroke);
+                    if (major && festive) {
+                        // A ring of fairy lights: one on each long tick, each twinkling at its own pace.
+                        int bulb = FESTIVE[(i / 4) % 3];
+                        float glow = (float) (0.55 + 0.45 * Math.sin(now / 520.0 + i * 1.9));
+                        fill.setColor(alpha(bulb, 0.22f * glow));
+                        canvas.drawCircle(cx, cy - dial - r * 0.035f, thin * 5.2f, fill);
+                        fill.setColor(alpha(bulb, 0.45f + 0.55f * glow));
+                        canvas.drawCircle(cx, cy - dial - r * 0.035f, thin * 2.1f, fill);
+                    }
                     canvas.rotate(7.5f, cx, cy);
                 }
                 canvas.restore();
@@ -431,7 +454,7 @@ final class SkinView extends FrameLayout {
             if (active > 0.02f && !docked) {
                 float span = r * 0.98f, swing = r * 0.34f;
                 for (int layer = 0; layer < 3; layer++) {
-                    int tint = layer == 1 ? second : accent;
+                    int tint = layer == 1 ? (festive ? GOLD : second) : accent;
                     for (int i = 0; i <= 72; i++) {
                         float u = i / 72f;
                         float window = (float) Math.sin(Math.PI * u);
@@ -483,7 +506,7 @@ final class SkinView extends FrameLayout {
                 stroke.setStrokeWidth(thin * 0.9f);
                 for (int e = 0; e < LINKS.length; e += 2) {
                     int from = LINKS[e], to = LINKS[e + 1];
-                    stroke.setColor(alpha(e % 4 == 0 ? accent : second, calm * (0.30f + 0.35f * think)));
+                    stroke.setColor(alpha(festive ? GOLD : e % 4 == 0 ? accent : second, calm * (0.30f + 0.35f * think)));
                     canvas.drawLine(px[from], py[from], px[to], py[to], stroke);
                     // One signal per link, each on its own beat.
                     float beat = (float) ((now / (2600.0 - 1900.0 * think) + e * 0.137) % 1.0);
@@ -492,9 +515,26 @@ final class SkinView extends FrameLayout {
                 }
                 for (int i = 0; i < NODE_X.length; i++) {
                     float size = core * (i == 0 ? 0.40f : 0.22f) * (1f + 0.5f * speak * lv + 0.25f * listen * lv + 0.08f * breath);
-                    fill.setColor(alpha(i % 3 == 1 ? second : accent, 0.22f * calm));
+                    int tone = festive ? (i == 0 ? accent : FESTIVE[i % 3]) : i % 3 == 1 ? second : accent;
+                    fill.setColor(alpha(tone, 0.22f * calm));
                     canvas.drawCircle(px[i], py[i], size * 2.4f, fill);
-                    fill.setColor(alpha(i % 3 == 1 ? second : accent, calm));
+                    if (festive && i == TOP) {
+                        // The topmost node is the star.
+                        star.rewind();
+                        float big = size * 2.5f, small = big * 0.42f;
+                        for (int k = 0; k < 10; k++) {
+                            double turnBy = -Math.PI / 2 + k * Math.PI / 5;
+                            float reachOut = k % 2 == 0 ? big : small;
+                            float sx = px[i] + reachOut * (float) Math.cos(turnBy), sy = py[i] + reachOut * (float) Math.sin(turnBy);
+                            if (k == 0) star.moveTo(sx, sy);
+                            else star.lineTo(sx, sy);
+                        }
+                        star.close();
+                        fill.setColor(alpha(GOLD, calm));
+                        canvas.drawPath(star, fill);
+                        continue;
+                    }
+                    fill.setColor(alpha(tone, calm));
                     canvas.drawCircle(px[i], py[i], size, fill);
                 }
             }
@@ -506,6 +546,72 @@ final class SkinView extends FrameLayout {
                     final String text = want;
                     caption.post(() -> caption.setText(text));      // never change a layout while drawing
                 }
+            }
+        }
+    }
+
+    /**
+     * Snow falling behind the instrument and the words. Slow and sparse, a little brighter with the voice. It
+     * only draws, and only keeps itself animating, while seasonal touches are on.
+     */
+    private final class Snow extends View {
+        private static final int FLAKES = 64;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[] x = new float[FLAKES], y = new float[FLAKES], size = new float[FLAKES], fall = new float[FLAKES], sway = new float[FLAKES];
+        private boolean placed, broken;
+        private long last;
+
+        Snow(Context context) {
+            super(context);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (broken || !c.festive) {
+                last = 0;
+                return;
+            }
+            try {
+                fall(canvas);
+            } catch (RuntimeException | LinkageError problem) {
+                broken = true;
+                c.fault("drawing the snow", problem);
+                return;
+            }
+            postInvalidateOnAnimation();
+        }
+
+        private void fall(Canvas canvas) {
+            int w = getWidth(), h = getHeight();
+            if (w == 0 || h == 0) return;
+            if (!placed) {
+                placed = true;
+                long seed = 20261225L;
+                for (int i = 0; i < FLAKES; i++) {
+                    seed = seed * 6364136223846793005L + 1442695040888963407L;
+                    x[i] = ((seed >>> 33) % 10000) / 10000f;
+                    seed = seed * 6364136223846793005L + 1442695040888963407L;
+                    y[i] = ((seed >>> 33) % 10000) / 10000f;
+                    seed = seed * 6364136223846793005L + 1442695040888963407L;
+                    float depth = ((seed >>> 33) % 1000) / 1000f;      // near flakes are larger, brighter and faster
+                    size[i] = 0.9f + 2.3f * depth;
+                    fall[i] = 0.035f + 0.075f * depth;
+                    sway[i] = i * 2.399f;
+                }
+            }
+            long now = SystemClock.uptimeMillis();
+            float dt = last == 0 ? 0.016f : Math.min(0.1f, (now - last) / 1000f);
+            last = now;
+            boolean dark = "dark".equals(c.theme) || (!"light".equals(c.theme) && ksTheme.isDark());
+            int flake = dark ? 0xFFFFFFFF : 0xFF7F93AD;
+            float lift = c.reactive ? Math.max(0, Math.min(1, c.level)) : 0;
+            for (int i = 0; i < FLAKES; i++) {
+                y[i] += fall[i] * dt;
+                if (y[i] > 1.03f) y[i] -= 1.06f;
+                float drift = (float) Math.sin(now / 2300.0 + sway[i]) * 0.012f;
+                float depth = (size[i] - 0.9f) / 2.3f;
+                paint.setColor(alpha(flake, 0.16f + 0.42f * depth + 0.15f * lift));
+                canvas.drawCircle((x[i] + drift) * w, y[i] * h, ksTheme.px(size[i]), paint);
             }
         }
     }

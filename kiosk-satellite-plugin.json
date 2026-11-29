@@ -3,7 +3,7 @@
   "apiVersion": 1,
   "id": "neural-voice-skin",
   "name": "Neural",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "minAndroidSdk": 24,
   "minAppVersion": "2026.10.30",
   "entryClass": "skin.neural.NeuralPlugin",
@@ -66,6 +66,19 @@
       "default": true,
       "group": "Appearance",
       "description": "Keeps the full screen backdrop nearly opaque so the screensaver or dashboard does not show through. Turn off to follow Voice Satellite's Background setting exactly."
+    },
+    {
+      "key": "season",
+      "type": "select",
+      "title": "Seasonal touches",
+      "options": [
+        "Auto",
+        "Off",
+        "Christmas"
+      ],
+      "default": "Auto",
+      "group": "Appearance",
+      "description": "Auto adds a Christmas look from 25 November to 1 January: gentle snowfall, a ring of fairy lights around the dial, red, green and gold in the net and a star at its top. Christmas shows it all year. Off never does."
     }
   ],
   "commands": []

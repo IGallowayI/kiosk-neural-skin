@@ -4,6 +4,7 @@ package skin.neural;
 import android.content.Context;
 import android.view.View;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -53,6 +54,9 @@ final class SkinController {
     volatile boolean showSpeaker = true;
     volatile boolean showTools = true;
     volatile boolean solidBackdrop = true;
+    /** Seasonal touches are showing: snowfall, a ring of lights and a star. */
+    volatile boolean festive;
+    private String season = "Auto";
 
     /** The showing view. Touched on the main thread only. */
     private SkinView view;
@@ -90,10 +94,21 @@ final class SkinController {
         showSpeaker = !Boolean.FALSE.equals(settings.get("showSpeaker"));
         showTools = !Boolean.FALSE.equals(settings.get("showTools"));
         solidBackdrop = !Boolean.FALSE.equals(settings.get("solidBackdrop"));
+        season = text(settings.get("season"), "Auto");
+        festive = inSeason();
         followSpeaker();
         refreshView();
         final SkinView current = view;
         if (current != null) current.post(current::restyleSafely);
+    }
+
+    /** Christmas runs from the 25th of November to the 1st of January when left on Auto. */
+    private boolean inSeason() {
+        if ("Christmas".equals(season)) return true;
+        if (!"Auto".equals(season)) return false;
+        Calendar today = Calendar.getInstance();
+        int month = today.get(Calendar.MONTH), day = today.get(Calendar.DAY_OF_MONTH);
+        return month == Calendar.DECEMBER || (month == Calendar.NOVEMBER && day >= 25) || (month == Calendar.JANUARY && day == 1);
     }
 
     private static String text(Object value, String fallback) {
@@ -223,6 +238,7 @@ final class SkinController {
         String want = selected && ("full".equals(overlay) || "docked".equals(overlay)) ? overlay : null;
         if (want == null ? drawn == null : want.equals(drawn)) return;
         drawn = want;
+        festive = inSeason();
         if (want == null) {
             host.hideOverlay(KEY);
             level = 0;

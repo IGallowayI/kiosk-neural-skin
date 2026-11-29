@@ -17,6 +17,12 @@ Appearance settings: Theme, Text size and Reactive activity bar. The backdrop st
 turn off **Solid backdrop** in the plugin's settings, after which it follows Background too. It is designed
 for landscape screens.
 
+## Seasonal touches
+
+From 25 November to 1 January the skin dresses for Christmas: gentle snowfall behind everything, a ring of
+twinkling fairy lights around the dial, red, green and gold in the net and a star at its top. Set **Seasonal
+touches** to Off to keep it plain, or to Christmas to have it all year.
+
 ## Who is speaking
 
 The skin can show the speaker's name under the instrument and colour the instrument for them. Choose a Home
