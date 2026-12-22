@@ -252,7 +252,7 @@ final class SkinView extends FrameLayout {
         did.setText(lines.toString());
         did.setVisibility(lines.length() == 0 ? GONE : VISIBLE);
         // Who is speaking is only known once the request has been heard, so the name waits for words.
-        boolean known = c.showSpeaker && !command.isEmpty();
+        boolean known = c.showSpeaker && c.nameAllowed && !c.matching && !command.isEmpty();
         who.setText(known ? (c.speaker.isEmpty() ? c.guestLabel : c.speaker) : "");
         who.setVisibility(known ? VISIBLE : INVISIBLE);
         restyleAccent();
