@@ -22,7 +22,7 @@ import me.jxl.kiosk.plugins.PluginHost;
  */
 final class SkinController {
     static final String KEY = "neural";
-    private static final String[] EVENTS = {"voice.overlay", "voice.state", "voice.level", "voice.text", "voice.appearance"};
+    private static final String[] EVENTS = {"voice.overlay", "voice.state", "voice.level", "voice.text", "voice.appearance", "voice.match"};
     private static final int DOCK_INSET = 24;
 
     private PluginHost host;
@@ -31,11 +31,10 @@ final class SkinController {
     private boolean skinHeard;
     private boolean stateHeard;
     private boolean appearanceHeard;
+    private boolean matchHeard;
     private boolean following;
     private String overlay = "hidden";
     private String drawn;
-    private String speakerEntity = "";
-    private String followedEntity = "";
 
     /** Read by the views. */
     volatile String state = "idle";
@@ -47,8 +46,12 @@ final class SkinController {
     volatile Float background;
     volatile float textScale = 1;
     volatile boolean reactive = true;
-    /** The recognised speaker's name as Home Assistant reports it, or empty for nobody known. */
+    /** The name of whoever Voice Match recognised on this kiosk, or empty for nobody known. */
     volatile String speaker = "";
+    /** The voice is still being recognised, so nobody is called a guest yet. */
+    volatile boolean matching;
+    /** Show who is talking is on in Voice Match. The name is drawn only then, as the built-in skins do. */
+    volatile boolean nameAllowed;
     volatile String guestLabel = "Guest";
     volatile String warmFor = "";
     volatile boolean showSpeaker = true;
@@ -90,7 +93,6 @@ final class SkinController {
 
     synchronized void configure(Map<String, Object> settings) {
         if (settings == null) return;
-        speakerEntity = text(settings.get("speakerEntity"), "");
         guestLabel = text(settings.get("guestLabel"), "Guest");
         warmFor = text(settings.get("warmAccentFor"), "");
         showSpeaker = !Boolean.FALSE.equals(settings.get("showSpeaker"));
@@ -98,7 +100,6 @@ final class SkinController {
         solidBackdrop = !Boolean.FALSE.equals(settings.get("solidBackdrop"));
         season = text(settings.get("season"), "Auto");
         festive = inSeason();
-        followSpeaker();
         refreshView();
         final SkinView current = view;
         if (current != null) current.post(current::restyleSafely);
@@ -130,8 +131,11 @@ final class SkinController {
                 // an event this Kiosk Satellite does not have
             }
         }
-        followSpeaker();
-        if (!following) return;
+        if (!following) {
+            matchHeard = matching = false;
+            speaker = "";
+            return;
+        }
         try {
             host.executeCommand("getVoiceAppearance", Collections.<String, Object>emptyMap(), (ok, data, error) -> {
                 synchronized (SkinController.this) {
@@ -143,24 +147,23 @@ final class SkinController {
                     if (current == generation && ok && data instanceof Map && command.isEmpty() && answer.isEmpty()) words((Map<?, ?>) data);
                 }
             });
+            host.executeCommand("getVoiceMatch", Collections.<String, Object>emptyMap(), (ok, data, error) -> {
+                synchronized (SkinController.this) {
+                    if (current == generation && following && ok && data instanceof Map && !matchHeard) match((Map<?, ?>) data);
+                }
+            });
         } catch (UnsupportedOperationException olderHost) {
             // events alone still bring the skin up
         }
     }
 
-    /** The sensor that names the recognised speaker is followed only while the skin is picked. */
-    private void followSpeaker() {
-        if (host == null) return;
-        String want = following && speakerEntity.matches("[a-z0-9_]+\\.[a-z0-9_]+") ? speakerEntity : "";
-        if (want.equals(followedEntity)) return;
-        try {
-            if (!followedEntity.isEmpty()) host.unsubscribe("ha.entity." + followedEntity);
-            if (!want.isEmpty()) host.subscribe("ha.entity." + want);
-            followedEntity = want;
-        } catch (IllegalArgumentException | UnsupportedOperationException unavailable) {
-            followedEntity = "";
-        }
-        if (want.isEmpty()) speaker = "";
+    /** Who Voice Match says is talking. It starts as matching and settles while the command is spoken or just after. */
+    private void match(Map<?, ?> read) {
+        nameAllowed = Boolean.TRUE.equals(read.get("show"));
+        matching = "matching".equals(read.get("state"));
+        Object who = read.get("speaker");
+        speaker = "recognized".equals(read.get("state")) && who instanceof Map ? speakerName(((Map<?, ?>) who).get("name")) : "";
+        refreshView();
     }
 
     synchronized void onEvent(String event, Map<String, Object> payload) {
@@ -187,9 +190,9 @@ final class SkinController {
             appearanceHeard = true;
             appearance(payload);
             return;
-        } else if (!followedEntity.isEmpty() && ("ks.ha.entity." + followedEntity).equals(event)) {
-            speaker = speakerName(payload.get("state"));
-            refreshView();
+        } else if ("ks.voice.match".equals(event)) {
+            matchHeard = true;
+            match(payload);
             return;
         } else {
             return;
@@ -211,14 +214,11 @@ final class SkinController {
         return today.get(Calendar.MONTH) == Calendar.DECEMBER && (day == 24 || day == 25);
     }
 
-    /** A sensor that reads unknown, unavailable, none or guest means nobody was recognised. */
+    /** A name fit to draw, or empty. */
     private static String speakerName(Object value) {
         if (!(value instanceof String)) return "";
         String name = ((String) value).trim();
-        String lower = name.toLowerCase(Locale.ROOT);
-        if (name.isEmpty() || name.length() > 40 || lower.equals("unknown") || lower.equals("unavailable")
-                || lower.equals("none") || lower.equals("guest") || lower.equals("unrecognised") || lower.equals("unrecognized")) return "";
-        return name;
+        return name.length() > 40 ? "" : name;
     }
 
     private void appearance(Map<?, ?> settings) {
@@ -308,13 +308,13 @@ final class SkinController {
     synchronized void stop() {
         host = null;
         generation++;
-        selected = skinHeard = stateHeard = appearanceHeard = following = false;
+        selected = skinHeard = stateHeard = appearanceHeard = matchHeard = following = false;
         overlay = "hidden";
         drawn = null;
-        followedEntity = "";
         state = "idle";
         level = 0;
         command = answer = speaker = "";
+        matching = nameAllowed = false;
         merry = false;
         tools = Collections.emptyList();
         theme = "auto";
